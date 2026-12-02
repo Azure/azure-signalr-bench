@@ -1,0 +1,54 @@
+# Security patch layer for Debian 12 based pod images (e.g. pods/compiler).
+# Fixes Zen Garden brotli findings (CVE-2026-111497 / CVE-2026-114148):
+#   libbrotli1 >= 1.0.9-2+deb12u1, .NET 8 >= 8.0.33, PowerShell >= 7.4.22
+# Usage:
+#   az acr build -r <acr> -t pods/compiler:<tag>-p1 \
+#     --build-arg BASE_IMAGE=<acr>.azurecr.io/pods/compiler:<tag> \
+#     -f Initialize/container/patches/debian-patch.docker Initialize/container/patches
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+USER root
+ARG DOTNET_CHANNEL=8.0
+ARG DOTNET_DIR=/usr/share/dotnet
+ARG PWSH_VERSION=7.4.22
+
+# 1) OS packages (libbrotli1 etc.)
+RUN set -eux; \
+    apt-get update; \
+    DEBIAN_FRONTEND=noninteractive apt-get -y upgrade; \
+    DEBIAN_FRONTEND=noninteractive apt-get -y install --no-install-recommends curl ca-certificates; \
+    rm -rf /var/lib/apt/lists/*
+
+# 2) .NET 8: install latest servicing SDK in place, then drop older 8.0.x
+RUN set -eux; \
+    curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh; \
+    bash /tmp/dotnet-install.sh --channel ${DOTNET_CHANNEL} --install-dir ${DOTNET_DIR}; \
+    rm -f /tmp/dotnet-install.sh; \
+    for d in ${DOTNET_DIR}/shared/Microsoft.NETCore.App ${DOTNET_DIR}/shared/Microsoft.AspNetCore.App ${DOTNET_DIR}/host/fxr ${DOTNET_DIR}/sdk; do \
+      [ -d "$d" ] || continue; \
+      latest=$(ls -1 "$d" | grep -E '^8\.0\.' | sort -V | tail -1); \
+      for v in $(ls -1 "$d" | grep -E '^8\.0\.'); do [ "$v" = "$latest" ] || rm -rf "$d/$v"; done; \
+    done; \
+    ln -sf ${DOTNET_DIR}/dotnet /usr/bin/dotnet
+
+# 3) PowerShell: update the global tool if that is how it was installed, else install the tarball
+RUN set -eux; \
+    if dotnet tool list -g 2>/dev/null | grep -qi '^powershell'; then \
+      dotnet tool update -g PowerShell --version ${PWSH_VERSION}; \
+    else \
+      curl -fsSL -o /tmp/pwsh.tgz https://github.com/PowerShell/PowerShell/releases/download/v${PWSH_VERSION}/powershell-${PWSH_VERSION}-linux-x64.tar.gz; \
+      rm -rf /opt/microsoft/powershell/7; mkdir -p /opt/microsoft/powershell/7; \
+      tar -xzf /tmp/pwsh.tgz -C /opt/microsoft/powershell/7; rm -f /tmp/pwsh.tgz; \
+      chmod +x /opt/microsoft/powershell/7/pwsh; ln -sf /opt/microsoft/powershell/7/pwsh /usr/bin/pwsh; \
+    fi
+
+# 4) Build-time verification: fail the build if anything is still vulnerable
+RUN set -eux; \
+    export PATH="$PATH:/root/.dotnet/tools"; \
+    b=$(dpkg-query -W -f='${Version}' libbrotli1); echo "libbrotli1 $b"; \
+    dpkg --compare-versions "$b" ge 1.0.9-2+deb12u1; \
+    p=$(pwsh -NoProfile -c '$PSVersionTable.PSVersion.ToString()'); echo "pwsh $p"; \
+    dpkg --compare-versions "$p" ge 7.4.22; \
+    dotnet --list-runtimes; \
+    if dotnet --list-runtimes | grep -E ' 8\.0\.([0-9]|[12][0-9]|3[0-2]) '; then echo 'old .NET 8 runtime still present'; exit 1; fi; \
+    echo CHECK_OK

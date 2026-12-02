@@ -1,0 +1,17 @@
+# Security patch layer for Alpine based images (e.g. signalrbenchmark/nginx).
+# Fixes Zen Garden brotli findings: brotli-libs >= 1.1.1-r0
+# Usage:
+#   az acr build -r <acr> -t signalrbenchmark/nginx:<tag>-p1 \
+#     --build-arg BASE_IMAGE=<acr>.azurecr.io/signalrbenchmark/nginx:<tag> \
+#     -f Initialize/container/patches/alpine-patch.docker Initialize/container/patches
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+ARG RUN_AS=root
+USER root
+RUN set -eux; \
+    apk upgrade --no-cache brotli-libs; \
+    v=$(apk info -e -v brotli-libs | sed 's/^brotli-libs-//'); echo "brotli-libs $v"; \
+    [ "$(apk version -t "$v" 1.1.1-r0)" != "<" ]; \
+    echo CHECK_OK
+# Restore the original non-root user if the base image used one (e.g. --build-arg RUN_AS=101)
+USER ${RUN_AS}
