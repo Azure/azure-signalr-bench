@@ -174,7 +174,11 @@ tenant=$(echo $sp | jq .tenant -r)
 echo "tenant is $tenant"
 az keyvault secret set --vault-name $KEYVAULT -n "tenant" --value $tenant
 az keyvault secret set --vault-name $KEYVAULT -n "appid" --value $appId
-az keyvault secret set --vault-name $KEYVAULT -n "image" --value "mcr.microsoft.com/signalrbenchmark/base:1.1.0"
+# Keep an existing base image: it may already point to a patched image.
+# NOTE: mcr.microsoft.com/signalrbenchmark/base:1.1.0 is outdated; build docker/base_image.docker and set this secret to it.
+if ! az keyvault secret show --vault-name $KEYVAULT -n "image" >/dev/null 2>&1; then
+  az keyvault secret set --vault-name $KEYVAULT -n "image" --value "mcr.microsoft.com/signalrbenchmark/base:1.1.0"
+fi
 az keyvault secret set --vault-name $KEYVAULT -n "internal" --value "false"
 
 bloburl=$(az storage account show \

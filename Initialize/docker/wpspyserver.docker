@@ -28,6 +28,11 @@ FROM ${IMAGE} AS runtime
 ARG POD  # Re-declare ARG if used in this stage
 WORKDIR /app
 COPY --from=build /src/Pods/${POD}/dist ./
-RUN pip install pyserver-1.0.0-py3-none-any.whl --break-system-packages
+RUN if ! command -v pip >/dev/null 2>&1; then \
+      apt-get update && \
+      apt-get install -y --no-install-recommends python3 python3-pip python-is-python3 && \
+      rm -rf /var/lib/apt/lists/*; \
+    fi && \
+    pip install --no-cache-dir pyserver-1.0.0-py3-none-any.whl --break-system-packages
 ENTRYPOINT start-server;
 

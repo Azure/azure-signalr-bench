@@ -19,7 +19,6 @@ Arguments
    --all|-a                             [Optional] publish all components
    --portal                             [Optional] publish portal
    --coordinator                        [Optional] publish coordinator
-   --compiler                           [Optional] publish compiler
    --server                             [Optional] publish server
    --client                             [Optional] publish client
    --sioserver                          [Optional] publish socket.io server
@@ -53,9 +52,6 @@ while [[ "$#" > 0 ]]; do
     ;;
   --coordinator)
     COORDINATOR=true
-    ;;
-  --compiler)
-    COMPILER=true
     ;;
   --server)
     APPSERVER=true
@@ -185,14 +181,6 @@ if [[ $ALL || $COORDINATOR ]]; then
   access_key=$(az storage account show-connection-string -n $STORAGE_ACCOUNT -g $RESOURCE_GROUP --query connectionString -o tsv)
   domain=$(az network public-ip show -n $PORTAL_IP_NAME -g $RESOURCE_GROUP --query dnsSettings.fqdn -o tsv)
   cat coordinator.yaml | replace KVURL_PLACE_HOLDER $KVURL | replace MSI_PLACE_HOLDER $AGENTPOOL_MSI_CLIENT_ID | replace STORAGE_PLACE_HOLDER $access_key | replace DOMAIN_PLACE_HOLDER $domain | replace IMAGE_PLACE_HOLDER $image | replace INTERNAL_PLACE_HOLDER $internal | replace LOCATION_PLACE_HOLDER $AKSLCOATION | kubectl apply -f -
-fi
-
-if [[ $ALL || $COMPILER ]]; then
-  #no implemention
-  echo "skip compiler"
-  #publish Compiler
-  # cd $DIR/yaml/compiler
-  # kubectl apply -f compiler.yaml
 fi
 
 if [[ $ALL || $APPSERVER ]]; then
