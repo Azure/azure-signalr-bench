@@ -1,8 +1,15 @@
-FROM mcr.microsoft.com/dotnet/sdk:7.0
+# Base runtime image for perf pods (Key Vault secret "image").
+# Keep on supported .NET / Node LTS and rebuild regularly to pick up OS security fixes.
+FROM mcr.microsoft.com/dotnet/sdk:8.0
 
-RUN curl -fsSL https://deb.nodesource.com/setup_18.x | bash -
+RUN apt-get update \
+ && apt-get upgrade -y \
+ && apt-get install -y --no-install-recommends ca-certificates curl gnupg procps dnsutils zip unzip python3 python3-pip python-is-python3 \
+ && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+ && apt-get install -y --no-install-recommends nodejs \
+ && rm -rf /var/lib/apt/lists/*
 
-RUN apt update && dotnet tool install --global dotnet-dump \
- && apt install -y procps dnsutils  nodejs  zip unzip
+RUN dotnet tool install --global dotnet-dump
+ENV PATH="${PATH}:/root/.dotnet/tools"
 
-EXPOSE  8080 80
+EXPOSE 8080 80

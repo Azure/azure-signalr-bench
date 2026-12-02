@@ -18,7 +18,6 @@ Arguments
    --all|-a                             [Optional] publish all components
    --portal                             [Optional] publish portal
    --coordinator                        [Optional] publish coordinator
-   --compiler                           [Optional] publish compiler
    --server                             [Optional] publish server
    --client                             [Optional] publish client
    --sioserver                          [Optional] publish socket.io server
@@ -52,9 +51,6 @@ while [[ "$#" > 0 ]]; do
     ;;
   --coordinator)
     COORDINATOR=true
-    ;;
-  --compiler)
-    COMPILER=true
     ;;
   --server)
     APPSERVER=true
